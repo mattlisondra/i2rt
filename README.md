@@ -68,6 +68,40 @@ q = robot.get_joint_pos()   # shape: (6,)
 robot.command_joint_pos(np.zeros(6))
 ```
 
+### ASBLab bimanual diagnostics (`lab/safe-move-to-home`)
+
+This fork's lab branch includes attended diagnostics used before deploying a
+remote π0.5 policy on two physical YAM arms. Persistent interfaces are expected
+to be named `can_left` and `can_right`.
+
+Move one arm slowly to encoder-zero home with gravity compensation disabled:
+
+```bash
+python scripts/safe_move_to_home.py \
+  --channel can_left --gripper linear_4310 --time 20
+```
+
+Verify one arm can hold its measured startup pose without cameras or policy:
+
+```bash
+python scripts/test_yam_pose_hold.py \
+  --channel can_left --duration 15 --max-drift 0.05
+
+python scripts/test_yam_pose_hold.py \
+  --channel can_right --duration 15 --max-drift 0.05
+```
+
+Read or continuously monitor both arms without commanding a new pose:
+
+```bash
+python scripts/read_bimanual_home.py
+python scripts/stream_bimanual_joints.py --rate 5 --radians
+```
+
+These scripts initialize and calibrate the grippers. Keep the arms supported
+and an emergency power control reachable; closing the drivers releases active
+torque. Do not run them while another process owns either CAN interface.
+
 ### Leader-follower teleoperation
 
 ```bash

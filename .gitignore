@@ -14,6 +14,7 @@ build/
 
 # Logs and debugging
 logs/
+log/
 *.log
 debug.log
 nohup.out
@@ -86,6 +87,10 @@ poetry.lock
 
 # Ignore i2rt and egg metadata
 i2rt.egg-info/
+install/
+
+# Local lab/chat exports
+cursor_chat_*.json
 
 # Ignore temporary scripts or generated files
 scripts/temp_*/

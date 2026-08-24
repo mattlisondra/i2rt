@@ -43,6 +43,10 @@ def main() -> None:
         channel=args.channel,
         arm_type=ArmType.from_string_name(args.arm),
         gripper_type=GripperType.from_string_name(args.gripper),
+        # Hold the measured startup pose during gripper calibration and the
+        # confirmation prompt. In gravity-compensation mode, base/wrist-roll
+        # axes can drift under cable forces before the commanded ramp begins.
+        zero_gravity_mode=False,
     )
 
     try:

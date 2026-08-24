@@ -122,6 +122,8 @@ class MotorChainRobot(Robot):
                     max_duration=test_duration,
                     position_threshold=position_threshold,
                     check_interval=check_interval,
+                    hold_kp=np.asarray(kp, dtype=float),
+                    hold_kd=np.asarray(kd, dtype=float),
                 )
                 gripper_limits = np.array(detected_limits)
                 logger.info(f"Gripper limits auto-detected: {gripper_limits}")

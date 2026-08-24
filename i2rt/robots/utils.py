@@ -686,6 +686,8 @@ def detect_gripper_limits(
     max_duration: float = 2.0,
     position_threshold: float = 0.01,
     check_interval: float = 0.1,
+    hold_kp: Optional[np.ndarray] = None,
+    hold_kd: Optional[np.ndarray] = None,
 ) -> Tuple[float, float]:
     """
     Detect gripper limits by applying test torques and monitoring position changes.
@@ -697,6 +699,9 @@ def detect_gripper_limits(
         max_duration: Maximum test duration for each direction (s)
         position_threshold: Minimum position change to consider motor still moving (rad)
         check_interval: Time interval between checks (s)
+        hold_kp: Optional position gains used to hold every non-gripper joint
+            at its measured startup position during calibration.
+        hold_kd: Optional damping gains paired with ``hold_kp``.
 
     Returns:
         List of detected limits [limit1, limit2]
@@ -711,7 +716,18 @@ def detect_gripper_limits(
 
     # Record initial position
     initial_states = motor_chain.read_states()
-    init_torque = np.array([state.eff for state in initial_states])
+    init_torque = np.array([state.eff for state in initial_states], dtype=float)
+    hold_pos = np.array([state.pos for state in initial_states], dtype=float)
+    hold_vel = np.zeros(num_motors, dtype=float)
+    calibration_kp = np.zeros(num_motors, dtype=float)
+    calibration_kd = np.zeros(num_motors, dtype=float)
+    if hold_kp is not None:
+        calibration_kp[:] = np.asarray(hold_kp, dtype=float)
+    if hold_kd is not None:
+        calibration_kd[:] = np.asarray(hold_kd, dtype=float)
+    # The gripper remains in torque mode. Only the arm joints use PD hold.
+    calibration_kp[gripper_index] = 0.0
+    calibration_kd[gripper_index] = 0.0
     initial_pos = initial_states[gripper_index].pos
     positions.append(initial_pos)
     logger.info(f"Gripper calibration starting from position: {initial_pos:.4f}")
@@ -719,7 +735,7 @@ def detect_gripper_limits(
     # Test both directions
     for direction in [1, -1]:
         logger.info(f"Testing gripper direction: {direction}")
-        test_torques = init_torque
+        test_torques = init_torque.copy()
         test_torques[gripper_index] = direction * test_torque
 
         start_time = time.time()
@@ -727,7 +743,13 @@ def detect_gripper_limits(
         position_stable_count = 0
 
         while time.time() - start_time < max_duration:
-            motor_chain.set_commands(torques=test_torques)
+            motor_chain.set_commands(
+                torques=test_torques,
+                pos=hold_pos,
+                vel=hold_vel,
+                kp=calibration_kp,
+                kd=calibration_kd,
+            )
             time.sleep(check_interval)
 
             states = motor_chain.read_states()
